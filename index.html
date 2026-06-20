@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Types of Education - Interactive Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; scroll-behavior: smooth; }
+        
+        /* Multiple Choice Styles */
+        .correct-answer { background-color: #d1fae5 !important; border-color: #10b981 !important; color: #065f46 !important;}
+        .wrong-answer { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b !important;}
+        input[type="radio"]:checked + label { border-color: #3b82f6; background-color: #eff6ff; }
+        
+        /* Drag & Drop Styles */
+        .draggable-item { cursor: grab; transition: transform 0.1s; background-color: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; display: inline-block; font-weight: 500; font-size: 0.9rem; color: #334155; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .draggable-item:active { cursor: grabbing; transform: scale(0.98); }
+        
+        .drop-zone-gap { display: inline-block; min-width: 150px; min-height: 34px; border-bottom: 2px border-dashed border-gray-400; background-color: #f1f5f9; vertical-align: bottom; margin: 0 4px; padding: 2px; border-radius: 4px; transition: background-color 0.2s;}
+        .drop-zone-gap.drag-over { background-color: #e2e8f0; border-color: #3b82f6; }
+        .drop-zone-gap .draggable-item { border-bottom: none; border: 1px solid #94a3b8; background-color: #e0f2fe; color: #0369a1; margin: 0; box-shadow: none; }
+
+        .drop-zone-match { min-height: 60px; border: 2px dashed #cbd5e1; border-radius: 8px; background-color: #f8fafc; padding: 8px; display: flex; flex-direction: column; gap: 8px; transition: all 0.2s; }
+        .drop-zone-match.drag-over { background-color: #f1f5f9; border-color: #3b82f6; }
+        .drop-zone-match .draggable-item { background-color: #e0f2fe; border-color: #bae6fd; color: #0284c7; width: 100%; white-space: normal; text-align: left; }
+
+        .dd-correct { background-color: #d1fae5 !important; border-color: #10b981 !important; color: #065f46 !important; }
+        .dd-wrong { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b !important; text-decoration: line-through;}
+
+        /* Feedback Editor Styles */
+        .feedback-editor { min-height: 80px; border: 1px solid #cbd5e1; padding: 0.75rem; border-radius: 0.5rem; background-color: #fff; outline: none; }
+        .feedback-editor:focus { border-color: #3b82f6; ring: 2px ring-blue-200;}
+        .toolbar button { transition: all 0.2s; }
+        .toolbar button:hover { background-color: #e2e8f0; }
+
+        /* Highlight animation */
+        .highlight-focus { animation: flash 1.5s ease-out; }
+        @keyframes flash {
+            0% { box-shadow: 0 0 0 4px #60a5fa; }
+            100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0); }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased pb-48">
+
+    <!-- Tooltip hiển thị Lời phê (Floating Note) -->
+    <div id="floating-note-tooltip" class="hidden absolute z-[100] bg-white rounded-xl shadow-xl border border-green-200 p-4 max-w-sm transition-opacity duration-200 pointer-events-auto filter drop-shadow-lg">
+        <div class="flex items-center space-x-2 mb-2 border-b border-green-100 pb-2">
+            <i class="fas fa-comment-dots text-green-600 text-lg"></i>
+            <span class="text-sm font-bold text-green-800">Giáo viên ghi chú</span>
+        </div>
+        <p id="floating-note-content" class="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed"></p>
+        <div id="tooltip-arrow" class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-white border-b border-r border-green-200 rotate-45"></div>
+    </div>
+
+    <div class="max-w-5xl mx-auto p-4 md:p-8">
+        <!-- Header -->
+        <header id="main-header" class="bg-white rounded-2xl shadow-sm p-6 mb-8 text-center border-t-4 border-blue-600">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">Types of Education - Interactive Quiz</h1>
+            <p id="header-subtitle" class="text-gray-600 mb-4">Hoàn thành 30 câu hỏi để hệ thống hóa kiến thức Mindmap</p>
+            <div id="student-instruction" class="bg-blue-50 text-blue-800 p-4 rounded-lg text-left text-sm space-y-2">
+                <p><strong>Cấu trúc bài (30 Câu):</strong></p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pl-2">
+                    <div>• <strong>P1:</strong> 5 Multiple Choice (Từ vựng)</div>
+                    <div>• <strong>P2:</strong> 5 Gap-fill (Kéo thả Noun phrases)</div>
+                    <div>• <strong>P3:</strong> 5 Matching (Kéo thả Ưu/Nhược điểm)</div>
+                    <div>• <strong>P4:</strong> 10 Multiple Choice (Reason/Impact)</div>
+                    <div class="md:col-span-2">• <strong>P5:</strong> 5 Tự luận suy luận (Giáo viên chấm điểm & feedback).</div>
+                </div>
+            </div>
+            <div id="teacher-instruction" class="hidden bg-yellow-50 text-yellow-800 p-4 rounded-lg text-left text-sm border border-yellow-200">
+                <strong><i class="fas fa-chalkboard-teacher"></i> CHẾ ĐỘ GIÁO VIÊN CHẤM BÀI (FEEDBACK MODE)</strong><br>
+                Hệ thống đã khóa các câu trắc nghiệm & kéo thả. Ở Phần 5 (Bài viết), giáo viên bôi đen chữ và dùng thanh công cụ để sửa lỗi, highlight hoặc thêm ghi chú.
+            </div>
+        </header>
+
+        <!-- Quiz Form -->
+        <main class="bg-white rounded-2xl shadow-sm p-6 md:p-8">
+            <form id="quiz-form">
+                
+                <!-- Name Input -->
+                <div id="name-input-section" class="mb-10 p-6 bg-gray-50 rounded-xl border border-gray-200 shadow-sm transition-all">
+                    <label for="student-name" class="block text-lg font-bold text-gray-800 mb-2">Họ và tên học sinh <span class="text-red-500">*</span></label>
+                    <input type="text" id="student-name" class="w-full md:w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-gray-800" placeholder="Nhập họ và tên của bạn...">
+                </div>
+
+                <!-- Teacher Name Display -->
+                <div id="teacher-name-display" class="hidden mb-10 p-6 bg-blue-50 rounded-xl border border-blue-200 text-center">
+                    <h2 class="text-lg font-medium text-blue-900">Bài làm của học sinh: <span id="display-student-name" class="text-2xl font-bold uppercase ml-2 text-blue-700"></span></h2>
+                </div>
+
+                <!-- Part 1: Multiple Choice (Vocabulary) -->
+                <div class="mb-10">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 border-b pb-2"><i class="fas fa-spell-check text-blue-500 mr-2"></i>Part 1: Vocabulary (5 Questions)</h2>
+                    <div id="part1-container" class="space-y-6"></div>
+                </div>
+
+                <!-- Part 2: Gap Fill (Drag & Drop) -->
+                <div class="mb-10">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 border-b pb-2"><i class="fas fa-grip-horizontal text-emerald-500 mr-2"></i>Part 2: Gap-Fill (5 Questions)</h2>
+                    <p class="text-sm text-gray-600 mb-4 italic">Kéo (Drag) các cụm danh từ ở khung bên dưới và thả (Drop) vào ô trống thích hợp để hoàn thành câu.</p>
+                    
+                    <!-- Word Bank -->
+                    <div id="word-bank-p2" class="p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex flex-wrap gap-3 mb-6 min-h-[60px]" ondragover="allowDrop(event)" ondrop="dropP2Bank(event)">
+                        <!-- Draggables injected here -->
+                    </div>
+                    
+                    <div id="part2-container" class="space-y-6 text-gray-800 leading-loose"></div>
+                </div>
+
+                <!-- Part 3: Matching (Drag & Drop) -->
+                <div class="mb-10">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 border-b pb-2"><i class="fas fa-exchange-alt text-purple-500 mr-2"></i>Part 3: Matching Arguments (5 Questions)</h2>
+                    <p class="text-sm text-gray-600 mb-4 italic">Kéo các đặc điểm (Advantages/Disadvantages) thả vào đúng loại hình giáo dục tương ứng.</p>
+                    
+                    <!-- Statements Bank -->
+                    <div id="statement-bank-p3" class="p-4 bg-purple-50 border border-purple-200 rounded-lg flex flex-col gap-2 mb-6 min-h-[60px]" ondragover="allowDrop(event)" ondrop="dropP3Bank(event)">
+                        <!-- Draggables injected here -->
+                    </div>
+
+                    <div id="part3-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- Part 4: Multiple Choice (Reasons/Impacts) -->
+                <div class="mb-10">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 border-b pb-2"><i class="fas fa-project-diagram text-orange-500 mr-2"></i>Part 4: Reasons & Impacts (10 Questions)</h2>
+                    <p class="text-sm text-gray-600 mb-4 italic">Chọn hệ quả (Impact) hoặc nguyên nhân (Reason) phù hợp cho các lập luận sau.</p>
+                    <div id="part4-container" class="space-y-6"></div>
+                </div>
+
+                <!-- Part 5: Essay / Short Answer -->
+                <div class="mb-10">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 border-b pb-2"><i class="fas fa-pen-nib text-red-500 mr-2"></i>Part 5: Critical Thinking (5 Questions)</h2>
+                    <p class="text-sm text-gray-600 mb-4 italic">Đọc các gợi ý và tự viết một câu (hoặc một cụm từ) bằng tiếng Anh để suy luận ra nguyên nhân/hệ quả tương ứng.</p>
+                    <div id="part5-container" class="space-y-6"></div>
+                </div>
+
+                <!-- Submit Button -->
+                <div id="submit-area" class="mt-8 pt-6 border-t border-gray-200 text-center">
+                    <button type="button" onclick="generateShareLink()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow transition text-lg">
+                        Nộp bài (Submit)
+                    </button>
+                </div>
+                
+                <!-- Teacher Submit Button -->
+                <div id="teacher-submit-area" class="hidden mt-8 pt-6 border-t border-gray-200 text-center">
+                    <button type="button" onclick="generateTeacherShareLink()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-full shadow transition text-lg">
+                        Lưu Lời Phê & Tạo Link Trả Bài
+                    </button>
+                </div>
+            </form>
+
+            <!-- SLIM BANNER FOR SHARE LINK (Hidden by default) -->
+            <div id="slim-share-banner" class="hidden mt-6 p-3 bg-blue-50 border border-blue-200 rounded-lg flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xl"><i class="fas fa-check"></i></div>
+                    <div>
+                        <p id="banner-title" class="font-bold text-blue-900 leading-tight">Đã nộp bài thành công!</p>
+                        <p id="banner-score-container" class="text-sm text-blue-700">Điểm tự động: <span id="auto-score" class="font-bold text-base"></span><span class="text-xs"> / 25</span></p>
+                    </div>
+                </div>
+                
+                <div class="flex-grow max-w-lg w-full">
+                    <p id="banner-instruction" class="text-xs text-gray-500 mb-1">Copy link dưới đây gửi cho giáo viên để chấm tự luận:</p>
+                    <div class="flex items-center bg-white rounded border border-blue-300 overflow-hidden">
+                        <input type="text" id="share-link-input" readonly class="w-full text-sm outline-none px-3 py-2 text-gray-600 bg-transparent" onclick="this.select()">
+                        <button onclick="copyLink()" class="bg-blue-600 text-white hover:bg-blue-700 font-semibold px-4 py-2 transition text-sm whitespace-nowrap">COPY LINK</button>
+                    </div>
+                    <p id="copy-status" class="text-emerald-600 text-xs mt-1 font-semibold hidden absolute">Đã copy vào clipboard!</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <div id="bottom-nav" class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-[0_-8px_15px_-3px_rgba(0,0,0,0.1)] p-2 md:p-3 z-50 transition-transform duration-300">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex items-center justify-between mb-1.5 md:mb-2">
+                <span class="text-sm font-bold text-gray-700">Progress: <span id="progress-text" class="text-blue-600">0/30</span></span>
+            </div>
+            <div id="nav-grid" class="flex flex-wrap gap-1 md:gap-1.5 justify-start max-h-32 overflow-y-auto pb-1">
+                <!-- Nav buttons injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STRUCTURES (Total 30 Questions) ---
+
+        // Part 1: Vocabulary (1-5)
+        const dataP1 = [
+            { q: "1. Từ vựng tiếng Anh cho 'chi phí vận hành' là gì?", opts: ["Transportation cost", "Operation costs", "Tuition fee", "Expenditure"], ans: 1 },
+            { q: "2. Thuật ngữ chỉ 'sự chảy máu chất xám' khi học sinh giỏi di cư ra nước ngoài là:", opts: ["Brain drain", "Geographical barrier", "Illiteracy rate", "Cybersecurity risk"], ans: 0 },
+            { q: "3. 'Rào cản địa lý' trong tiếng Anh được gọi là:", opts: ["Standardized curriculum", "Available resource", "Geographical barrier", "Physical interaction"], ans: 2 },
+            { q: "4. Cụm từ nào mang ý nghĩa 'chương trình học chuẩn hóa'?", opts: ["Standardized curriculum", "Practical learning", "Overloaded curriculum", "Advanced education"], ans: 0 },
+            { q: "5. 'Sự phụ thuộc vào công nghệ' (ví dụ: cần kết nối internet, thiết bị) là:", opts: ["Technology dependence", "Self-discipline", "Quality assurance", "Equipment requirement"], ans: 0 }
+        ];
+
+        // Part 2: Gap Fill (6-10) - Answers act as IDs and values
+        const dataP2_Draggables = ["economic growth", "student debt", "unemployment rate", "critical thinking", "financial pressure"];
+        const dataP2 = [
+            { text1: "6. Exporting education through online classes reaching international students helps contribute to national ", text2: ".", ans: "economic growth" },
+            { text1: "7. When tuition fees are high, students have to borrow money from banks, which directly leads to ", text2: " after graduation.", ans: "student debt" },
+            { text1: "8. Vocational training provides hands-on skills and employment readiness, helping to reduce the ", text2: ".", ans: "unemployment rate" },
+            { text1: "9. Academic education focuses deeply on developing research skills, analytical skills, and ", text2: " for personal development.", ans: "critical thinking" },
+            { text1: "10. High expenditure on university education can create significant ", text2: " for many families.", ans: "financial pressure" }
+        ];
+
+        // Part 3: Matching (11-15)
+        const dataP3_Categories = [
+            { id: "c1", name: "Online courses (Macro Advantage)" },
+            { id: "c2", name: "Traditional classroom (Micro Advantage)" },
+            { id: "c3", name: "Vocational Education (Micro Disadvantage)" },
+            { id: "c4", name: "Academic Education (Macro Disadvantage)" },
+            { id: "c5", name: "Online courses (Macro Disadvantage)" }
+        ];
+        const dataP3_Draggables = [
+            { id: "d1", text: "Bringing education to rural areas helps lower illiteracy rate.", match: "c1" }, // Wider access
+            { id: "d2", text: "Teachers can monitor students closely and give immediate support.", match: "c2" }, // Immediate feedback
+            { id: "d3", text: "Learned skills can easily be outdated when technology changes.", match: "c3" }, // Outdated skills
+            { id: "d4", text: "High expenditure on university and educational infrastructure.", match: "c4" }, // High expenditure
+            { id: "d5", text: "Cybersecurity and privacy risks involving student data.", match: "c5" } // Cybersecurity
+        ];
+
+        // Part 4: Multiple Choice - Reasons/Impacts (16-25)
+        const dataP4 = [
+            { q: "16. (Impact) Việc Traditional class có một 'Standardized curriculum' dẫn đến hệ quả vĩ mô nào?", opts: ["It provides practical skills for students.", "It is easy to follow and be monitored by the authority.", "It reduces the maintenance cost for facilities."], ans: 1 },
+            { q: "17. (Impact) E-learning giúp giảm chi phí di chuyển và chi phí thuê mặt bằng (operation costs). Hệ quả trực tiếp đối với người học là gì?", opts: ["Education becomes more affordable.", "Students gain diverse knowledge.", "It promotes physical interaction."], ans: 0 },
+            { q: "18. (Impact) Vocational education cung cấp kỹ năng thực hành (practical skill). Điều này mang lại lợi ích gì?", opts: ["Encourages research development.", "Easy to get a job (employment readiness).", "Helps lower illiteracy rate in rural areas."], ans: 1 },
+            { q: "19. (Impact) Ở góc độ vĩ mô, việc Academic education tạo ra 'highly educated workforces' sẽ giúp:", opts: ["Reduce the cost of transportation.", "Promote national economic growth.", "Meet the demand for manual workers."], ans: 1 },
+            { q: "20. (Reason) Tại sao Traditional classroom lại có 'High maintenance cost' ở góc độ vĩ mô?", opts: ["Because of building and physical facilities.", "Because of internet connection problems.", "Because of brain drain."], ans: 0 },
+            { q: "21. (Reason) Điều gì là nguyên nhân dẫn đến 'Limited capacity' (sức chứa giới hạn) của lớp học truyền thống?", opts: ["Classroom size and available physical resources.", "Cybersecurity and privacy risks.", "Lack of structured learning environment."], ans: 0 },
+            { q: "22. (Reason) Việc học viên học Online bị 'Technology dependence' là do đâu?", opts: ["Strict schedules and travel costs.", "Relying on internet connection and devices.", "Poor and careless teaching approach."], ans: 1 },
+            { q: "23. (Impact) Việc chính phủ xuất khẩu giáo dục qua Online class (Export education) mang lại lợi ích gì?", opts: ["Generate extra income for the economy.", "Improve students' self-discipline.", "Reduce student debt."], ans: 0 },
+            { q: "24. (Impact) Chi phí đào tạo nghề (Vocational) thường thấp hơn đào tạo học thuật (Academic). Hệ quả vĩ mô là:", opts: ["Higher earning potential for manual workers.", "With the same investment, government can train more students.", "Increased tuition fees for public schools."], ans: 1 },
+            { q: "25. (Impact) Academic education giúp phát triển tư duy cá nhân (critical thinking, research). Hệ quả cá nhân về lâu dài là gì?", opts: ["Better job opportunity and higher earning potential.", "Immediate employment readiness.", "Fewer options to switch careers."], ans: 0 }
+        ];
+
+        // Part 5: Essay (26-30)
+        const dataP5 = [
+            { q: "26. Gợi ý: Việc học online khiến giáo viên không thể giám sát học sinh trực tiếp (Limited teacher observation). Hệ quả đối với sự tập trung của học sinh là gì?", hint: "Gợi ý viết cụm từ tiếng Anh liên quan đến: học sinh dễ bị xao nhãng / yêu cầu tính kỷ luật tự giác cao." },
+            { q: "27. Gợi ý: Học sinh theo học Academic education có thể đối mặt với mức học phí rất cao (High tuition fees). Tác động tài chính đến người học là gì?", hint: "Gợi ý viết cụm từ tiếng Anh liên quan đến: phải vay tiền ngân hàng / tạo ra áp lực tài chính." },
+            { q: "28. Gợi ý: Lớp học truyền thống (Traditional classroom) tạo ra một môi trường học tập có cấu trúc (Structured learning environment). Lợi ích mang lại là gì?", hint: "Gợi ý viết cụm từ liên quan đến: thúc đẩy tính kỷ luật / tinh thần học tập / sự tập trung." },
+            { q: "29. Gợi ý: Vocational education đào tạo nguồn lao động kỹ năng thực hành. Ở góc độ vĩ mô, điều này đáp ứng điều gì cho thị trường?", hint: "Gợi ý viết cụm từ liên quan đến: cung cấp nguồn lao động chất lượng cao / đáp ứng nhu cầu thị trường về lao động chân tay (manual workers)." },
+            { q: "30. Gợi ý: Sự phát triển và thay đổi nhanh chóng của công nghệ hiện nay có thể gây ra rủi ro gì cho những người học nghề (Vocational career)?", hint: "Gợi ý viết cụm từ liên quan đến: Kỹ năng dễ dàng bị lỗi thời (outdated)." }
+        ];
+
+        let answeredSet = new Set(); 
+
+        // --- INIT RENDERING ---
+        function initQuiz() {
+            // Render Part 1
+            const p1Cont = document.getElementById('part1-container');
+            dataP1.forEach((item, i) => {
+                let html = `<div class="bg-gray-50 p-4 rounded border border-gray-200" id="qblock_1_${i}">
+                    <p class="font-semibold mb-2 text-[15px]">${item.q}</p>
+                    <div class="space-y-1">`;
+                item.opts.forEach((opt, idx) => {
+                    html += `<div class="relative"><input type="radio" id="p1_q${i}_o${idx}" name="p1_q${i}" value="${idx}" class="hidden peer">
+                             <label for="p1_q${i}_o${idx}" id="lbl_p1_q${i}_o${idx}" class="block p-2 border rounded cursor-pointer hover:bg-blue-50 text-sm peer-checked:border-blue-500 peer-checked:bg-blue-50">${String.fromCharCode(65+idx)}. ${opt}</label></div>`;
+                });
+                html += `</div></div>`;
+                p1Cont.innerHTML += html;
+            });
+
+            // Render Part 2 (Gap Fill)
+            const p2Bank = document.getElementById('word-bank-p2');
+            dataP2_Draggables.forEach((word, i) => {
+                p2Bank.innerHTML += `<div id="drag-word-${i}" class="draggable-item" draggable="true" ondragstart="dragStart(event, 'word')">${word}</div>`;
+            });
+            
+            const p2Cont = document.getElementById('part2-container');
+            dataP2.forEach((item, i) => {
+                p2Cont.innerHTML += `<div class="p-2 border-b border-gray-100 last:border-0" id="qblock_2_${i}">
+                    <span class="font-medium mr-2">${item.text1}</span>
+                    <div class="drop-zone-gap" id="drop-gap-${i}" data-ans="${item.ans}" ondragover="allowDrop(event)" ondrop="dropInGap(event, ${i})" ondragleave="dragLeave(event)"></div>
+                    <span class="font-medium ml-1">${item.text2}</span>
+                </div>`;
+            });
+
+            // Render Part 3 (Matching)
+            const p3Bank = document.getElementById('statement-bank-p3');
+            dataP3_Draggables.forEach((item, i) => {
+                p3Bank.innerHTML += `<div id="${item.id}" class="draggable-item" draggable="true" ondragstart="dragStart(event, 'match')">${item.text}</div>`;
+            });
+
+            const p3Cont = document.getElementById('part3-container');
+            dataP3_Categories.forEach((cat, i) => {
+                p3Cont.innerHTML += `<div class="bg-white p-3 rounded shadow-sm border border-gray-200" id="qblock_3_${i}">
+                    <p class="font-bold text-sm text-purple-800 mb-2">${cat.name}</p>
+                    <div class="drop-zone-match" id="drop-match-${cat.id}" data-cat="${cat.id}" ondragover="allowDrop(event)" ondrop="dropInMatch(event, '${cat.id}')" ondragleave="dragLeave(event)"></div>
+                </div>`;
+            });
+
+            // Render Part 4
+            const p4Cont = document.getElementById('part4-container');
+            dataP4.forEach((item, i) => {
+                let html = `<div class="bg-orange-50 p-4 rounded border border-orange-100" id="qblock_4_${i}">
+                    <p class="font-semibold mb-2 text-[15px]">${item.q}</p>
+                    <div class="space-y-1">`;
+                item.opts.forEach((opt, idx) => {
+                    html += `<div class="relative"><input type="radio" id="p4_q${i}_o${idx}" name="p4_q${i}" value="${idx}" class="hidden peer">
+                             <label for="p4_q${i}_o${idx}" id="lbl_p4_q${i}_o${idx}" class="block p-2 border rounded border-gray-300 cursor-pointer hover:bg-orange-100 text-sm peer-checked:border-orange-500 peer-checked:bg-orange-100 bg-white">${String.fromCharCode(65+idx)}. ${opt}</label></div>`;
+                });
+                html += `</div></div>`;
+                p4Cont.innerHTML += html;
+            });
+
+            // Render Part 5
+            const p5Cont = document.getElementById('part5-container');
+            dataP5.forEach((item, i) => {
+                p5Cont.innerHTML += `<div class="bg-white p-4 rounded border border-red-200 shadow-sm" id="qblock_5_${i}">
+                    <p class="font-bold text-gray-800 mb-1 text-[15px]">${item.q}</p>
+                    <p class="text-xs text-red-600 mb-2 italic"><i class="fas fa-lightbulb"></i> ${item.hint}</p>
+                    
+                    <div id="toolbar_p5_${i}" class="hidden toolbar mb-2 bg-gray-100 border border-gray-300 rounded p-1 flex space-x-1">
+                        <button type="button" onclick="formatDoc('bold')" class="px-2 py-1 rounded text-gray-700 font-bold" title="In đậm"><i class="fas fa-bold"></i></button>
+                        <button type="button" onclick="formatDoc('strikeThrough')" class="px-2 py-1 rounded text-gray-700" title="Gạch ngang"><i class="fas fa-strikethrough"></i></button>
+                        <button type="button" onclick="formatDoc('foreColor', 'red')" class="px-2 py-1 rounded text-red-600" title="Chữ đỏ"><i class="fas fa-palette"></i></button>
+                        <div class="w-px bg-gray-300 my-1 mx-1"></div>
+                        <button type="button" onclick="addTeacherNote()" class="px-2 py-1 rounded text-emerald-600 text-sm font-bold" title="Thêm Ghi Chú"><i class="fas fa-comment-medical"></i> Ghi chú</button>
+                    </div>
+                    
+                    <div id="editor_p5_${i}" class="feedback-editor text-gray-800 text-sm" contenteditable="false" placeholder="Type your answer here..."></div>
+                </div>`;
+            });
+
+            buildBottomNav();
+            attachTrackingListeners();
+            checkUrlParams();
+        }
+
+        // --- DRAG & DROP LOGIC ---
+        function allowDrop(ev) {
+            ev.preventDefault();
+            if(ev.target.classList.contains('drop-zone-gap') || ev.target.classList.contains('drop-zone-match')) {
+                ev.target.classList.add('drag-over');
+            }
+        }
+
+        function dragLeave(ev) {
+            if(ev.target.classList.contains('drag-over')) {
+                ev.target.classList.remove('drag-over');
+            }
+        }
+
+        function dragStart(ev, type) {
+            ev.dataTransfer.setData("text", ev.target.id);
+            ev.dataTransfer.setData("type", type); // 'word' or 'match'
+        }
+
+        function dropInGap(ev, index) {
+            ev.preventDefault();
+            const target = document.getElementById(`drop-gap-${index}`);
+            target.classList.remove('drag-over');
+            
+            const dataId = ev.dataTransfer.getData("text");
+            const type = ev.dataTransfer.getData("type");
+            if(type !== 'word') return; // Only allow word bank items
+            
+            const element = document.getElementById(dataId);
+            
+            // If drop zone already has an item, send it back to bank
+            if(target.children.length > 0) {
+                document.getElementById('word-bank-p2').appendChild(target.children[0]);
+            }
+            
+            target.appendChild(element);
+            updateNavBoxState(index + 6, true);
+        }
+
+        function dropP2Bank(ev) {
+            ev.preventDefault();
+            const type = ev.dataTransfer.getData("type");
+            if(type === 'word') {
+                const dataId = ev.dataTransfer.getData("text");
+                document.getElementById('word-bank-p2').appendChild(document.getElementById(dataId));
+                // Check if any gap zone became empty
+                checkGapsForProgress();
+            }
+        }
+
+        function dropInMatch(ev, catId) {
+            ev.preventDefault();
+            const target = document.getElementById(`drop-match-${catId}`);
+            target.classList.remove('drag-over');
+            
+            const dataId = ev.dataTransfer.getData("text");
+            const type = ev.dataTransfer.getData("type");
+            if(type !== 'match') return; 
+            
+            const element = document.getElementById(dataId);
+            
+            // If zone has item, return old to bank (1 item per box)
+            if(target.children.length > 0) {
+                document.getElementById('statement-bank-p3').appendChild(target.children[0]);
+            }
+            target.appendChild(element);
+            
+            // Determine question index (11-15) based on how many boxes are filled
+            checkMatchForProgress();
+        }
+
+        function dropP3Bank(ev) {
+            ev.preventDefault();
+            const type = ev.dataTransfer.getData("type");
+            if(type === 'match') {
+                const dataId = ev.dataTransfer.getData("text");
+                document.getElementById('statement-bank-p3').appendChild(document.getElementById(dataId));
+                checkMatchForProgress();
+            }
+        }
+
+        // Helper to update progress for non-input elements
+        function checkGapsForProgress() {
+            for(let i=0; i<5; i++) {
+                const hasChild = document.getElementById(`drop-gap-${i}`).children.length > 0;
+                updateNavBoxState(i + 6, hasChild);
+            }
+        }
+        function checkMatchForProgress() {
+            dataP3_Categories.forEach((cat, idx) => {
+                const hasChild = document.getElementById(`drop-match-${cat.id}`).children.length > 0;
+                updateNavBoxState(idx + 11, hasChild);
+            });
+        }
+
+
+        // --- NAVIGATION BAR LOGIC ---
+        function buildBottomNav() {
+            const navGrid = document.getElementById('nav-grid');
+            for (let i = 1; i <= 30; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `nav-btn-${i}`;
+                btn.className = 'w-7 h-7 sm:w-9 sm:h-9 text-xs sm:text-sm rounded border border-gray-300 font-semibold text-gray-600 bg-white hover:bg-gray-100 hover:border-blue-300 transition-colors flex-shrink-0';
+                btn.innerText = i;
+                btn.onclick = () => scrollToQuestion(i);
+                navGrid.appendChild(btn);
+            }
+        }
+
+        function updateNavBoxState(qNum, isAnswered) {
+            const btn = document.getElementById(`nav-btn-${qNum}`);
+            if (!btn) return;
+            if (isAnswered) {
+                if (!answeredSet.has(qNum)) {
+                    answeredSet.add(qNum);
+                    btn.classList.replace('bg-white', 'bg-green-500');
+                    btn.classList.replace('text-gray-600', 'text-white');
+                    btn.classList.replace('border-gray-300', 'border-green-600');
+                }
+            } else {
+                if (answeredSet.has(qNum)) {
+                    answeredSet.delete(qNum);
+                    btn.classList.replace('bg-green-500', 'bg-white');
+                    btn.classList.replace('text-white', 'text-gray-600');
+                    btn.classList.replace('border-green-600', 'border-gray-300');
+                }
+            }
+            document.getElementById('progress-text').innerText = `${answeredSet.size}/30`;
+        }
+
+        function scrollToQuestion(qNum) {
+            let targetId = '';
+            if (qNum <= 5) targetId = `qblock_1_${qNum - 1}`;
+            else if (qNum <= 10) targetId = `qblock_2_${qNum - 6}`;
+            else if (qNum <= 15) targetId = `qblock_3_${qNum - 11}`;
+            else if (qNum <= 25) targetId = `qblock_4_${qNum - 16}`;
+            else targetId = `qblock_5_${qNum - 26}`;
+            
+            const el = document.getElementById(targetId);
+            if (el) {
+                const y = el.getBoundingClientRect().top + window.scrollY - 40;
+                window.scrollTo({top: y, behavior: 'smooth'});
+                el.classList.add('highlight-focus');
+                setTimeout(() => el.classList.remove('highlight-focus'), 1500);
+            }
+        }
+
+        function attachTrackingListeners() {
+            // Part 1 & 4 Radios
+            document.querySelectorAll('input[type="radio"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    const name = e.target.name;
+                    let qNum;
+                    if (name.startsWith('p1_')) qNum = parseInt(name.split('_q')[1]) + 1;
+                    else if (name.startsWith('p4_')) qNum = parseInt(name.split('_q')[1]) + 16;
+                    updateNavBoxState(qNum, true);
+                });
+            });
+
+            // Part 5 Editors
+            document.querySelectorAll('.feedback-editor').forEach((editor, idx) => {
+                editor.addEventListener('input', function() {
+                    updateNavBoxState(idx + 26, this.textContent.trim() !== '');
+                });
+            });
+        }
+
+        // --- SUBMIT & LINK LOGIC ---
+        function generateShareLink() {
+            const studentName = document.getElementById('student-name').value.trim();
+            if (!studentName) {
+                alert("Vui lòng điền Họ và tên trước khi nộp bài!");
+                document.getElementById('student-name').focus();
+                return;
+            }
+
+            if(answeredSet.size < 30) {
+                if(!confirm(`Mới làm ${answeredSet.size}/30 câu. Chắc chắn nộp?`)) return;
+            }
+
+            let payload = { name: studentName, p1: [], p2: [], p3: [], p4: [], p5: [] };
+
+            // P1
+            dataP1.forEach((_, i) => {
+                const el = document.querySelector(`input[name="p1_q${i}"]:checked`);
+                payload.p1.push(el ? parseInt(el.value) : -1);
+            });
+            // P2 (Gap-fill)
+            for(let i=0; i<5; i++) {
+                const gap = document.getElementById(`drop-gap-${i}`);
+                payload.p2.push(gap.children.length > 0 ? gap.children[0].innerText : "");
+            }
+            // P3 (Matching)
+            dataP3_Categories.forEach(cat => {
+                const matchZone = document.getElementById(`drop-match-${cat.id}`);
+                payload.p3.push(matchZone.children.length > 0 ? matchZone.children[0].id : ""); // Store item ID
+            });
+            // P4
+            dataP4.forEach((_, i) => {
+                const el = document.querySelector(`input[name="p4_q${i}"]:checked`);
+                payload.p4.push(el ? parseInt(el.value) : -1);
+            });
+            // P5
+            dataP5.forEach((_, i) => {
+                payload.p5.push(document.getElementById(`editor_p5_${i}`).innerHTML);
+            });
+
+            // Calculate auto score (25 points max)
+            let score = 0;
+            payload.p1.forEach((ans, i) => { if(ans === dataP1[i].ans) score++; });
+            payload.p2.forEach((ans, i) => { if(ans === dataP2[i].ans) score++; });
+            payload.p3.forEach((ans, i) => { 
+                const draggedItem = dataP3_Draggables.find(d => d.id === ans);
+                if(draggedItem && draggedItem.match === dataP3_Categories[i].id) score++; 
+            });
+            payload.p4.forEach((ans, i) => { if(ans === dataP4[i].ans) score++; });
+
+            document.getElementById('auto-score').innerText = score;
+
+            // Generate URL
+            const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'feedback');
+            url.searchParams.set('data', encoded);
+            
+            document.getElementById('share-link-input').value = url.toString();
+            
+            // UI Changes
+            document.getElementById('submit-area').classList.add('hidden');
+            const banner = document.getElementById('slim-share-banner');
+            banner.classList.remove('hidden');
+            
+            // Insert banner smoothly above the bottom nav
+            document.getElementById('bottom-nav').insertAdjacentElement('beforebegin', banner);
+            // Hide bottom nav to make room
+            document.getElementById('bottom-nav').classList.add('translate-y-full');
+
+            banner.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+
+        function generateTeacherShareLink() {
+            // Re-gather everything, including teacher's edits in P5
+            let payload = { 
+                name: document.getElementById('display-student-name').innerText,
+                p1: [], p2: [], p3: [], p4: [], p5: [] 
+            };
+            
+            dataP1.forEach((_, i) => payload.p1.push(parseInt(document.querySelector(`input[name="p1_q${i}"]:checked`)?.value || -1)));
+            
+            for(let i=0; i<5; i++) {
+                const gap = document.getElementById(`drop-gap-${i}`);
+                payload.p2.push(gap.children.length > 0 ? gap.children[0].innerText : "");
+            }
+            
+            dataP3_Categories.forEach(cat => {
+                const matchZone = document.getElementById(`drop-match-${cat.id}`);
+                payload.p3.push(matchZone.children.length > 0 ? matchZone.children[0].id : "");
+            });
+            
+            dataP4.forEach((_, i) => payload.p4.push(parseInt(document.querySelector(`input[name="p4_q${i}"]:checked`)?.value || -1)));
+            
+            dataP5.forEach((_, i) => payload.p5.push(document.getElementById(`editor_p5_${i}`).innerHTML));
+
+            const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'view_feedback');
+            url.searchParams.set('data', encoded);
+            
+            document.getElementById('share-link-input').value = url.toString();
+            
+            // Update Banner for Teacher
+            document.getElementById('banner-title').innerText = "Đã lưu Lời Phê!";
+            document.getElementById('banner-score-container').classList.add('hidden');
+            document.getElementById('banner-instruction').innerText = "Gửi link này lại cho học sinh để xem kết quả:";
+            
+            document.getElementById('teacher-submit-area').classList.add('hidden');
+            document.getElementById('slim-share-banner').classList.remove('hidden');
+        }
+
+        function copyLink() {
+            const input = document.getElementById('share-link-input');
+            input.select();
+            document.execCommand('copy');
+            const status = document.getElementById('copy-status');
+            status.classList.remove('hidden');
+            setTimeout(() => status.classList.add('hidden'), 2000);
+        }
+
+        // --- FEEDBACK & REVIEW MODE ---
+        function checkUrlParams() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const mode = urlParams.get('mode');
+            const dataStr = urlParams.get('data');
+
+            // Default student mode
+            if(mode !== 'feedback' && mode !== 'view_feedback') {
+                document.querySelectorAll('.feedback-editor').forEach(el => el.setAttribute('contenteditable', 'true'));
+                return;
+            }
+
+            if (dataStr) {
+                try {
+                    const payload = JSON.parse(decodeURIComponent(atob(dataStr)));
+                    
+                    // Common Setup for both Feedback modes
+                    document.getElementById('name-input-section').classList.add('hidden');
+                    document.getElementById('bottom-nav').classList.add('hidden');
+                    document.getElementById('submit-area').classList.add('hidden');
+                    document.getElementById('word-bank-p2').classList.add('hidden');
+                    document.getElementById('statement-bank-p3').classList.add('hidden');
+                    
+                    document.getElementById('teacher-name-display').classList.remove('hidden');
+                    document.getElementById('display-student-name').innerText = payload.name || "Ẩn danh";
+                    
+                    document.body.classList.remove('pb-48');
+                    document.body.classList.add('pb-12');
+
+                    // Disable D&D
+                    document.querySelectorAll('.draggable-item').forEach(el => el.removeAttribute('draggable'));
+                    document.querySelectorAll('.drop-zone-gap, .drop-zone-match').forEach(el => {
+                        el.removeAttribute('ondragover'); el.removeAttribute('ondrop'); el.removeAttribute('ondragleave');
+                    });
+
+                    // Lock P1 & P4
+                    payload.p1.forEach((ans, i) => lockAndGrade(`p1_q${i}`, ans, dataP1[i].ans, dataP1[i].opts.length));
+                    payload.p4.forEach((ans, i) => lockAndGrade(`p4_q${i}`, ans, dataP4[i].ans, dataP4[i].opts.length));
+
+                    // Grade P2
+                    payload.p2.forEach((ansText, i) => {
+                        const gap = document.getElementById(`drop-gap-${i}`);
+                        if(ansText) {
+                            const isCorrect = ansText === dataP2[i].ans;
+                            const classAdd = isCorrect ? 'dd-correct' : 'dd-wrong';
+                            gap.innerHTML = `<span class="draggable-item ${classAdd}" style="cursor:default">${ansText}</span>`;
+                        } else {
+                            gap.innerHTML = `<span class="text-red-500 italic text-sm">(Bỏ trống)</span>`;
+                        }
+                    });
+
+                    // Grade P3
+                    payload.p3.forEach((ansId, i) => {
+                        const matchZone = document.getElementById(`drop-match-${dataP3_Categories[i].id}`);
+                        if(ansId) {
+                            const draggedObj = dataP3_Draggables.find(d => d.id === ansId);
+                            const isCorrect = draggedObj && draggedObj.match === dataP3_Categories[i].id;
+                            const classAdd = isCorrect ? 'dd-correct' : 'dd-wrong';
+                            matchZone.innerHTML = `<div class="draggable-item ${classAdd}" style="cursor:default">${draggedObj.text}</div>`;
+                        } else {
+                            matchZone.innerHTML = `<div class="text-red-500 italic text-sm p-2">(Bỏ trống)</div>`;
+                        }
+                    });
+
+                    // Setup P5 based on Mode
+                    if (mode === 'feedback') {
+                        // TEACHER MODE
+                        document.getElementById('teacher-instruction').classList.remove('hidden');
+                        document.getElementById('student-instruction').classList.add('hidden');
+                        document.getElementById('teacher-submit-area').classList.remove('hidden');
+                        
+                        payload.p5.forEach((content, i) => {
+                            const editor = document.getElementById(`editor_p5_${i}`);
+                            editor.innerHTML = content || '<span style="color:#ef4444; font-style:italic;">(Học sinh không làm câu này)</span>';
+                            editor.setAttribute('contenteditable', 'true');
+                            document.getElementById(`toolbar_p5_${i}`).classList.remove('hidden');
+                        });
+                    } else if (mode === 'view_feedback') {
+                        // STUDENT REVIEW MODE
+                        document.getElementById('student-instruction').innerHTML = '<strong><i class="fas fa-check-circle"></i> BÀI ĐÃ ĐƯỢC CHẤM</strong><br>Dưới đây là kết quả. Các câu kéo thả màu xanh là Đúng, màu đỏ gạch ngang là Sai. Click vào chữ màu xanh lá ở Phần 5 để xem lời phê.';
+                        document.getElementById('student-instruction').className = 'bg-green-50 text-green-800 p-4 rounded-lg text-left text-sm mb-4 border border-green-200';
+                        
+                        payload.p5.forEach((content, i) => {
+                            const editor = document.getElementById(`editor_p5_${i}`);
+                            editor.innerHTML = content || '<span style="color:#ef4444; font-style:italic;">(Bỏ trống)</span>';
+                            editor.setAttribute('contenteditable', 'false');
+                            editor.classList.add('bg-gray-50');
+                        });
+                    }
+
+                } catch (e) {
+                    console.error(e); alert("Link không hợp lệ!");
+                }
+            }
+        }
+
+        function lockAndGrade(namePrefix, studentAns, correctAns, totalOpts) {
+            for(let optIdx = 0; optIdx < totalOpts; optIdx++) {
+                const radio = document.getElementById(`${namePrefix}_o${optIdx}`);
+                const label = document.getElementById(`lbl_${namePrefix}_o${optIdx}`);
+                if(!radio || !label) continue;
+                
+                radio.disabled = true;
+                if(studentAns === optIdx) radio.checked = true;
+
+                if(optIdx === correctAns) {
+                    label.classList.add('correct-answer');
+                } else if (studentAns === optIdx && studentAns !== correctAns) {
+                    label.classList.add('wrong-answer');
+                }
+            }
+        }
+
+        // --- TOOLBAR & TOOLTIP ---
+        function formatDoc(cmd, value=null) { document.execCommand(cmd, false, value); }
+
+        document.addEventListener('click', function(event) {
+            const tooltip = document.getElementById('floating-note-tooltip');
+            if (!tooltip.classList.contains('hidden') && !tooltip.contains(event.target) && !event.target.closest('.teacher-note-highlight')) {
+                tooltip.classList.add('hidden');
+            }
+        });
+
+        window.showNoteTooltip = function(event, noteText) {
+            event.preventDefault(); event.stopPropagation();
+            const tooltip = document.getElementById('floating-note-tooltip');
+            document.getElementById('floating-note-content').innerText = noteText;
+            tooltip.classList.remove('hidden');
+            
+            const rect = event.currentTarget.getBoundingClientRect();
+            const tooltipRect = tooltip.getBoundingClientRect();
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+            
+            let topPos = rect.top + scrollTop - tooltipRect.height - 12;
+            let leftPos = rect.left + scrollLeft + (rect.width / 2) - (tooltipRect.width / 2);
+            
+            const arrow = document.getElementById('tooltip-arrow');
+            if (topPos < scrollTop) {
+                topPos = rect.bottom + scrollTop + 12;
+                arrow.className = 'absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-white border-t border-l border-green-200 rotate-45';
+            } else {
+                arrow.className = 'absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-white border-b border-r border-green-200 rotate-45';
+            }
+            
+            if (leftPos < scrollLeft + 10) leftPos = scrollLeft + 10;
+            if (leftPos + tooltipRect.width > scrollLeft + window.innerWidth - 10) leftPos = scrollLeft + window.innerWidth - tooltipRect.width - 10;
+            
+            tooltip.style.top = topPos + 'px'; tooltip.style.left = leftPos + 'px';
+        };
+
+        function addTeacherNote() {
+            const note = prompt("Nhập lời phê:");
+            if (note) {
+                const safeNote = note.replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/\n/g, '\\n');
+                const sel = window.getSelection();
+                if (sel.rangeCount > 0 && sel.toString().length > 0) {
+                    const html = `<span class="teacher-note-highlight" style="background-color:#d1fae5; border-bottom:2px solid #10b981; cursor:pointer; padding:0 4px; border-radius:3px; font-weight:500; color:#064e3b;" onclick="showNoteTooltip(event, '${safeNote}')">${sel.toString()} <i class="fas fa-comment-dots text-xs text-green-600"></i></span>`;
+                    document.execCommand('insertHTML', false, html);
+                } else {
+                    const html = ` <span class="teacher-note-highlight" style="background-color:#d1fae5; color:#064e3b; padding:2px 6px; border-radius:4px; cursor:pointer; border:1px solid #34d399; display:inline-flex; align-items:center; gap:4px;" onclick="showNoteTooltip(event, '${safeNote}')"><i class="fas fa-comment-dots text-green-600"></i> Ghi chú</span> `;
+                    document.execCommand('insertHTML', false, html);
+                }
+            }
+        }
+
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
